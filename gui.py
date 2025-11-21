@@ -69,7 +69,7 @@ class SimulationWorker(QThread):
                     num_rays=self.config.num_rays,
                     theta_forward_deg=self.config.theta_forward_deg,
                     materials=self.config.materials,
-                    z_emit=self.config.z_emit,
+                    led_thickness=self.config.led_thickness,
                     led_size_x=self.config.led_size_x,
                     led_size_y=self.config.led_size_y,
                     wavelength_nm=self.config.wavelength_nm,
@@ -164,13 +164,13 @@ class MicrolensSimulationGUI(QMainWindow):
         self.aperture_input = QLineEdit(str(self.config.aperture_um))
         geo_layout.addRow("孔徑直徑 (w):", self.aperture_input)
         
-        self.z_emit_input = QLineEdit(str(self.config.z_emit))
-        geo_layout.addRow("發射器位置 z_emit (μm):", self.z_emit_input)
+        self.led_thickness_input = QLineEdit(str(getattr(self.config, 'led_thickness', 5.0)))
+        geo_layout.addRow("LED 厚度 (μm):", self.led_thickness_input)
         
         # 添加提示標籤
-        z_emit_hint = QLabel("提示：z < 0 為晶片內，0 ≤ z < h 為透鏡內")
-        z_emit_hint.setStyleSheet("color: gray; font-size: 10px;")
-        geo_layout.addRow("", z_emit_hint)
+        thickness_hint = QLabel("提示：發光面位於 z = 厚度")
+        thickness_hint.setStyleSheet("color: gray; font-size: 10px;")
+        geo_layout.addRow("", thickness_hint)
         
         geo_group.setLayout(geo_layout)
         layout.addWidget(geo_group)
@@ -244,7 +244,7 @@ class MicrolensSimulationGUI(QMainWindow):
         # 連接即時更新信號（參數改變時自動更新結構圖）
         self.heights_input.textChanged.connect(self.on_parameter_changed)
         self.aperture_input.textChanged.connect(self.on_parameter_changed)
-        self.z_emit_input.textChanged.connect(self.on_parameter_changed)
+        self.led_thickness_input.textChanged.connect(self.on_parameter_changed)
         self.led_size_x_input.textChanged.connect(self.on_parameter_changed)
         self.led_size_y_input.textChanged.connect(self.on_parameter_changed)
         self.wavelength_input.textChanged.connect(self.on_parameter_changed)
@@ -325,7 +325,7 @@ class MicrolensSimulationGUI(QMainWindow):
             self.config.materials.n_air = float(self.n_air_input.text())
             
             # 更新其他參數
-            self.config.z_emit = float(self.z_emit_input.text())
+            self.config.led_thickness = float(self.led_thickness_input.text())
             self.config.max_theta_deg = float(self.max_theta_input.text())
             self.config.bin_size_deg = float(self.bin_size_input.text())
             
@@ -391,6 +391,22 @@ class MicrolensSimulationGUI(QMainWindow):
     def display_results(self):
         """在圖表中顯示模擬結果。"""
         if not self.results:
+            return
+        
+        from config import DEG2RAD
+        colormap = ["tab:green", "tab:blue", "tab:red", "tab:orange", "tab:purple"]
+        
+        # 繪製角度分布
+        self.angular_canvas.axes.clear()
+        
+        for idx, result in enumerate(self.results):
+            h_um = result['meta']['height_um']
+            aspect = result['meta']['aspect_ratio']
+            centers_deg = result['centers_deg']
+            intensity_norm = result['intensity_norm']
+            
+            self.angular_canvas.axes.plot(
+                centers_deg,
                 intensity_norm,
                 label=f"h = {h_um:.0f} μm (h/w = {aspect:.2f})",
                 color=colormap[idx % len(colormap)]
@@ -399,6 +415,21 @@ class MicrolensSimulationGUI(QMainWindow):
         self.angular_canvas.axes.set_xlabel("極角 θ (度)", fontsize=12)
         self.angular_canvas.axes.set_ylabel("歸一化強度 (a.u.)", fontsize=12)
         self.angular_canvas.axes.set_title("角度強度分布", fontsize=14)
+        self.angular_canvas.axes.legend()
+        self.angular_canvas.fig.tight_layout()
+        self.angular_canvas.draw()
+        
+        # 繪製極座標圖（實驗風格）
+        print("Debug: Calling plot_experimental_polar_plot from GUI")
+        try:
+            self.polar_canvas.axes.clear()
+            plot_experimental_polar_plot(self.polar_canvas.axes, self.results)
+            self.polar_canvas.draw()
+            print("Debug: Polar plot finished successfully")
+        except Exception as e:
+            print(f"Debug: Error in polar plot: {e}")
+            import traceback
+            traceback.print_exc()
         
         # 繪製前向 vs 長寬比
         aspect_ratios = np.array([r['meta']['aspect_ratio'] for r in self.results])
@@ -482,7 +513,7 @@ class MicrolensSimulationGUI(QMainWindow):
             # 更新配置（只更新結構圖相關參數）
             self.config.heights_um = heights
             self.config.aperture_um = float(self.aperture_input.text())
-            self.config.z_emit = float(self.z_emit_input.text())
+            self.config.led_thickness = float(self.led_thickness_input.text())
             self.config.led_size_x = float(self.led_size_x_input.text())
             self.config.led_size_y = float(self.led_size_y_input.text())
             self.config.wavelength_nm = float(self.wavelength_input.text())

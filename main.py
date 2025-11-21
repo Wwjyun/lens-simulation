@@ -58,7 +58,7 @@ def run_cli_simulation(config):
             num_rays=config.num_rays,
             theta_forward_deg=config.theta_forward_deg,
             materials=config.materials,
-            z_emit=config.z_emit,
+            led_thickness=config.led_thickness,
             rng=rng
         )
         
@@ -171,6 +171,13 @@ def main():
     )
     
     parser.add_argument(
+        '--led-thickness',
+        type=float,
+        default=5.0,
+        help='LED 厚度（μm）（預設：5.0）'
+    )
+    
+    parser.add_argument(
         '--seed',
         type=int,
         default=12345,
@@ -186,6 +193,7 @@ def main():
         config.aperture_um = args.aperture
         config.num_rays = args.rays
         config.theta_forward_deg = args.forward_angle
+        config.led_thickness = args.led_thickness
         config.random_seed = args.seed
         
         run_cli_simulation(config)

@@ -78,12 +78,10 @@ class SimulationConfig:
     num_rays: int = 80000            # 每個透鏡高度的蒙地卡羅光線數
     theta_forward_deg: float = 20.0  # "前向收集"半角（度）
     
-    # 發射器位置
-    z_emit: float = -0.5             # LED 位置 (μm)：z < 0 為晶片內，0 ≤ z < h 為透鏡內
-    
     # LED 參數
     led_size_x: float = 20.0         # LED x 方向尺寸 (μm)
     led_size_y: float = 40.0         # LED y 方向尺寸 (μm)
+    led_thickness: float = 5.0       # LED 厚度 (μm)，發光面位於此高度
     wavelength_nm: float = 460.0     # 波長 (nm)
     
     # 隨機種子以確保可重現性

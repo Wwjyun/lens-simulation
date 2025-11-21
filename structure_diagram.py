@@ -27,7 +27,8 @@ def plot_structure_diagram(ax, config):
     # 取得參數
     height_um = config.heights_um[0] if config.heights_um else 45.0
     aperture_um = config.aperture_um
-    z_emit = config.z_emit
+    # z_emit 已被 led_thickness 取代，發光面位於 z = led_thickness
+    led_thickness = getattr(config, 'led_thickness', 5.0)
     led_x = config.led_size_x
     led_y = config.led_size_y
     wavelength = config.wavelength_nm
@@ -38,43 +39,48 @@ def plot_structure_diagram(ax, config):
     # 設定繪圖範圍
     x_max = max(aperture_um * 0.8, R_um * 1.2)
     z_max = height_um * 1.3
-    base_z = -10 # 基板頂部位置
     
-    # 調整 z_emit 顯示邏輯：
-    # 如果 z_emit 在基板上，則以此為準。
-    # 為了視覺美觀，我們假設基板在 z=z_emit - led_y/2
-    # 或者固定基板位置，調整 LED 位置
+    # 根據用戶描述：
+    # 1. LED 晶片表面定義為 z=0 (底面與基板切齊)
+    # 2. LED 厚度為 led_thickness，頂面在 z = led_thickness
+    # 3. 透明基板位於 z <= 0 (全反射材質)
+    # 4. 透鏡包埋整個 LED (z > 0)
     
-    # 根據用戶參考圖，LED 應該坐在基板上
-    # 我們將 LED 底部設為基板頂部
-    led_bottom = z_emit - led_y/2
+    # 設定 LED 位置
+    led_bottom = 0
+    led_top = led_thickness
+    
+    # 設定基板位置
+    substrate_top = 0
+    substrate_height = 20
+    substrate_bottom = substrate_top - substrate_height
     
     # 為了讓圖好看，我們設定視圖範圍
     ax.set_xlim(-x_max, x_max)
-    ax.set_ylim(led_bottom - 10, z_max)
+    ax.set_ylim(substrate_bottom - 10, z_max)
     ax.set_aspect('equal')
     
     # 1. 繪製基板（灰色平面）
-    # 基板從 LED 底部開始向下延伸
     base_rect = Rectangle(
-        (-x_max * 1.5, led_bottom - 20),
-        x_max * 3, 20,
+        (-x_max * 1.5, substrate_bottom),
+        x_max * 3, substrate_height,
         facecolor='#808080', # 灰色
         edgecolor='none',
         alpha=1.0,
-        label='基板',
+        label='基板 (全反射)',
         zorder=1
     )
     ax.add_patch(base_rect)
     
     # 2. 繪製 LED 晶片（藍色）
+    # LED 位於 (-led_x/2, 0) 到 (led_x/2, led_thickness)
     led_rect = Rectangle(
         (-led_x/2, led_bottom),
-        led_x, led_y,
+        led_x, led_thickness,
         facecolor='#2962FF', # 鮮豔藍色
         edgecolor='#0039CB',
         linewidth=1,
-        label=f'LED ({led_x:.0f}x{led_y:.0f})',
+        label=f'LED ({led_x:.0f}x{led_thickness:.0f})',
         zorder=3
     )
     ax.add_patch(led_rect)
@@ -111,7 +117,7 @@ def plot_structure_diagram(ax, config):
     )
     ax.add_patch(arc)
     
-    # 透鏡底部線
+    # 透鏡底部線 (z=0)
     ax.plot([-aperture_um/2, aperture_um/2], [0, 0], 
             color='#81D4FA', linewidth=2, zorder=5)
             
@@ -123,21 +129,32 @@ def plot_structure_diagram(ax, config):
     ax.text(x_arrow + 2, height_um/2, f'h={height_um:.0f}', 
             color='red', rotation=90, va='center', fontsize=9)
             
-    # 寬度 w
-    z_arrow = led_bottom - 5
-    # 由於基板是實心的，我們把寬度標註移到上方或內部，或者基板下方
-    # 這裡放在基板內部（白色文字）
-    ax.annotate('', xy=(aperture_um/2, z_arrow + 15), xytext=(-aperture_um/2, z_arrow + 15),
+    # 寬度 w (標註在基板下方)
+    z_w_arrow = substrate_bottom - 5
+    ax.annotate('', xy=(aperture_um/2, z_w_arrow), xytext=(-aperture_um/2, z_w_arrow),
                 arrowprops=dict(arrowstyle='<->', color='white', lw=1.5))
-    ax.text(0, z_arrow + 12, f'w={aperture_um:.0f}', 
-            color='white', ha='center', fontsize=9, fontweight='bold')
+    ax.text(0, z_w_arrow - 2, f'w={aperture_um:.0f}', 
+            color='white', ha='center', va='top', fontsize=9, fontweight='bold')
 
-    # 5. 移除多餘的網格和坐標軸邊框，使其更像示意圖
+    # LED 厚度 t
+    x_t_arrow = -led_x/2 - 5
+    ax.annotate('', xy=(x_t_arrow, led_thickness), xytext=(x_t_arrow, 0),
+                arrowprops=dict(arrowstyle='<->', color='yellow', lw=1.5))
+    ax.text(x_t_arrow - 2, led_thickness/2, f't={led_thickness:.1f}', 
+            color='yellow', rotation=90, va='center', fontsize=9)
+
+    # 5. 添加 z=0 和 發光面 標示
+    # z=0 虛線 (基板頂面)
+    ax.axhline(y=0, color='black', linestyle='--', linewidth=0.8, alpha=0.5)
+    ax.text(x_max * 0.8, 2, 'z=0 (Substrate)', color='black', fontsize=8)
+    
+    # 發光面 (LED 頂面)
+    ax.plot([-led_x/2, led_x/2], [led_thickness, led_thickness], 
+            color='yellow', linestyle=':', linewidth=2, label='發光面')
+    ax.text(led_x/2 + 2, led_thickness, 'Emission', color='yellow', fontsize=8, va='center')
+
+    # 6. 移除多餘的網格和坐標軸邊框
     ax.axis('off')
     
     # 添加標題
-    ax.set_title("微透鏡結構示意圖", fontsize=12, y=1.05)
-    
-    # 手動添加圖例
-    # 因為 axis off 了，我們用 text 說明
-    # ax.text(-x_max, z_max, f"λ={wavelength:.0f}nm", fontsize=10)
+    ax.set_title("包埋式 LED 結構示意圖", fontsize=12, y=1.05)

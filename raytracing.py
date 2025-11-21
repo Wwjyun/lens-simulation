@@ -136,7 +136,7 @@ def intersect_sphere(origin, direction, center, radius, eps=1e-9):
 
 
 # ----------------------------------------------------------------------
-# 折射
+# 折射與反射
 # ----------------------------------------------------------------------
 
 def snell_refraction(incident, normal, n1, n2, eps=1e-12):
@@ -196,3 +196,25 @@ def snell_refraction(incident, normal, n1, n2, eps=1e-12):
     T = T_tan + T_norm
     T /= np.linalg.norm(T)
     return T
+
+
+def reflect_vector(incident, normal):
+    """
+    計算反射向量。
+    R = I - 2(I . N)N
+    
+    參數
+    ----------
+    incident : ndarray
+        入射向量
+    normal : ndarray
+        法向量
+        
+    返回
+    -------
+    reflected : ndarray
+        反射向量
+    """
+    I = incident / np.linalg.norm(incident)
+    N = normal / np.linalg.norm(normal)
+    return I - 2.0 * np.dot(I, N) * N

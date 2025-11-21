@@ -43,15 +43,25 @@ def compute_angular_histogram(theta_out,
     bins_rad = bins_deg * DEG2RAD
 
     hist, edges = np.histogram(theta_out, bins=bins_rad)
-    if hist.max() > 0:
-        hist_norm = hist / hist.max()
-    else:
-        hist_norm = hist
-
+    
+    # 計算分組中心（弧度）
     centers_rad = 0.5 * (edges[:-1] + edges[1:])
     centers_deg = centers_rad * RAD2DEG
+    
+    # 立體角修正：除以 sin(theta)
+    # I(theta) ~ N(theta) / sin(theta)
+    # 避免除以零（雖然 centers_rad[0] > 0，但為了安全）
+    sin_theta = np.sin(centers_rad)
+    sin_theta = np.maximum(sin_theta, 1e-6)  # 防止除以零
+    
+    hist_corrected = hist / sin_theta
+    
+    if hist_corrected.max() > 0:
+        intensity_norm = hist_corrected / hist_corrected.max()
+    else:
+        intensity_norm = hist_corrected
 
-    return centers_deg, hist_norm
+    return centers_deg, intensity_norm
 
 
 def plot_angular_distributions(results_list, output_file="angular_distributions.png"):
